@@ -1,0 +1,46 @@
+# Insomnia for PS4: a rebranded build of "Stremio PS4" by Tahar Chtioui (@JavaScript-X)
+# https://github.com/JavaScript-X/stremio-ps4  (PolyForm Noncommercial 1.0.0, personal use only)
+name: Build Insomnia PKG
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Get the source (pinned version)
+        run: |
+          git clone https://github.com/JavaScript-X/stremio-ps4 app
+          git -C app checkout 391575efb057f88394f22e9cea8cdb91a75ae207
+      - name: Apply Insomnia branding
+        working-directory: app
+        run: |
+          sed -i -e 's/^TITLE      := .*/TITLE      := Insomnia/' \
+                 -e 's/^TITLE_ID   := .*/TITLE_ID   := INSM00001/' \
+                 -e 's/^CONTENT_ID := .*/CONTENT_ID := IV0000-INSM00001_00-INSOMNIA00000000/' Makefile
+          sed -i -e 's/"STREMIO"/"INSOMNIA"/g' \
+                 -e 's/"Stremio: /"Insomnia: /g' \
+                 -e 's/"ABOUT STREMIO FOR PS4"/"ABOUT INSOMNIA"/' \
+                 -e 's/"A COMMUNITY HOMEBREW CLIENT BUILT FOR JAILBROKEN PS4"/"BASED ON STREMIO PS4 BY TAHAR CHTIOUI"/' src/main.cpp
+          # crescent moon icon
+          convert -size 512x512 xc:'#0d0f1c' -fill '#b8a6ff' -draw 'circle 256,256 256,96' \
+                  -fill '#0d0f1c' -draw 'circle 326,206 326,66' -depth 8 PNG32:assets/branding/icon0.png
+          convert assets/branding/icon0.png -resize 256x256 PNG32:assets/branding/stremio-official.png
+      - name: Get the PS4 build kit
+        working-directory: app
+        run: |
+          mkdir -p .cache
+          curl -fL -o .cache/toolchain-llvm-18.tar.gz \
+            https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
+      - name: Build the PKG
+        working-directory: app
+        run: |
+          docker compose build builder
+          docker compose run --rm builder
+          docker compose run --rm packager
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Insomnia-PS4
+          path: |
+            app/dist/*.pkg
+            app/LICENSE
+            app/NOTICE
+          if-no-files-found: error
